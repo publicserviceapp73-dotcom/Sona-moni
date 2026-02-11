@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Friend - Premium</title>
+    
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIkZyaWVuZCIsCiAgInNob3J0X25hbWUiOiAiRnJpZW5kIiwKICAic3RhcnFfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMwNzVlNTQiLAogICJ0aGVtZV9jb2xvciI6ICIjMDc1ZTU0IiwKICAiaWNvbnMiOiBbIHsgInNyYyI6ICJodHRwczovL2Nkbi1pY29ucy1wbmcuZmxhdGljb24uY29tLzUxMi8zNjA3LzM2MDc0NDQucG5nIiwgInNpemVzIjogIjUxMng1MTIiLCAidHlwZSI6ICJpbWFnZS9wbmciIH0gXQp9">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: sans-serif; }
+        .chat-bg { background: #e5ddd5 url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); }
+        .call-minimized { height: 100px !important; bottom: 20px; border-radius: 25px; margin: 10px; background: #075e54 !important; color: white !important; flex-direction: row !important; padding: 0 20px !important; justify-content: space-between !important; z-index: 9999; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <div id="login-box" class="fixed inset-0 bg-[#075e54] z-[9000] flex flex-col items-center justify-center p-8 text-white text-center">
+        <h1 class="text-7xl font-black mb-1 italic text-yellow-400">Friend</h1>
+        <p class="mb-10 text-[10px] opacity-60 uppercase tracking-widest">Global Real-Time Chat</p>
+        <input type="text" id="user-name" class="w-full max-w-xs p-5 rounded-3xl text-black text-center font-bold outline-none shadow-2xl" placeholder="আপনার নাম...">
+        <button onclick="login()" class="mt-8 bg-white text-[#075e54] px-16 py-4 rounded-full font-black text-xl shadow-xl active:scale-95 transition">প্রবেশ করুন</button>
+        <button onclick="adminLogin()" class="mt-20 opacity-20 text-[10px]">MASTER ADMIN</button>
+    </div>
+
+    <div id="main-app" class="hidden flex flex-col h-full">
+        <header class="bg-[#075e54] text-white p-4 flex justify-between items-center shadow-lg">
+            <h2 class="font-black text-2xl italic">Friend</h2>
+            <div id="status-dot" class="w-3 h-3 bg-green-400 rounded-full animate-pulse shadow-[0_0_10px_green]"></div>
+        </header>
+        <div id="user-list" class="flex-1 overflow-y-auto bg-white"></div>
+    </div>
+
+    <div id="sos-btn" onclick="openSupport()" class="hidden fixed bottom-24 right-5 w-14 h-14 bg-red-600 rounded-full flex items-center justify-center text-white shadow-2xl z-[1000] animate-bounce">🆘</div>
+
+    <div id="support-screen" class="fixed inset-0 z-[6000] flex flex-col hidden bg-white">
+        <div class="bg-red-600 text-white p-4 flex items-center justify-between shadow-md">
+            <button onclick="closeSupport()" class="text-xl">←</button>
+            <p class="font-bold">Admin Support & Payment</p>
+        </div>
+        <div id="support-msgs" class="flex-1 overflow-y-auto p-4 flex flex-col space-y-2 chat-bg"></div>
+        <div id="admin-qr-display" class="p-4 bg-white border-t hidden text-center">
+            <p class="text-[10px] font-bold text-red-600 mb-2 uppercase">Scan to Pay & Send Screenshot</p>
+            <img id="qr-img" class="w-40 h-40 mx-auto border-2 border-dashed p-1">
+        </div>
+        <div class="p-2 bg-gray-100 flex items-center gap-2 border-t">
+            <label class="p-2 cursor-pointer bg-white rounded-full shadow-sm"><input type="file" id="pay-proof" class="hidden" accept="image/*" onchange="sendScreenshot()">📷</label>
+            <input type="text" id="support-field" class="flex-1 p-3 rounded-full border outline-none text-sm" placeholder="মেসেজ লিখুন...">
+            <button onclick="sendSupport()" class="bg-red-600 text-white px-6 py-2 rounded-full font-bold">➤</button>
+        </div>
+    </div>
+
+    <div id="chat-screen" class="fixed inset-0 z-[500] flex flex-col hidden chat-bg">
+        <div class="bg-[#075e54] text-white p-3 flex items-center gap-3 shadow-md">
+            <button onclick="closeChat()" class="text-2xl p-1">←</button>
+            <div class="flex-1">
+                <p class="font-bold text-lg leading-tight" id="chat-title"></p>
+                <p id="chat-status" class="text-[9px] font-bold opacity-80 uppercase tracking-widest italic">Online</p>
+            </div>
+            <button onclick="checkCall()" class="p-3 bg-white/10 rounded-full active:scale-75 transition">📞</button>
+        </div>
+        <div id="messages" class="flex-1 overflow-y-auto p-4 flex flex-col space-y-2"></div>
+        <div class="p-2 bg-[#f0f2f5] flex items-center gap-2 border-t z-[600]">
+            <label class="p-2 cursor-pointer"><input type="file" id="media-input" class="hidden" accept="image/*,video/*" onchange="sendMediaMsg()">📎</label>
+            <input type="text" id="msg-input" class="flex-1 p-3 rounded-full bg-white outline-none text-sm shadow-sm" placeholder="মেসেজ...">
+            <button onclick="sendChatMsg()" class="bg-[#075e54] text-white w-11 h-11 rounded-full flex items-center justify-center">➤</button>
+        </div>
+    </div>
+
+    <div id="call-box" class="fixed inset-0 bg-[#075e54] z-[8000] hidden flex flex-col items-center justify-center text-white transition-all duration-300">
+        <p id="call-u-name" class="text-3xl font-black mb-1"></p>
+        <p id="call-timer" class="text-xs opacity-60 mb-12 animate-pulse">Connecting...</p>
+        <div class="flex gap-10">
+            <button id="ans-btn" class="bg-green-500 w-20 h-20 rounded-full hidden items-center justify-center text-3xl animate-bounce shadow-2xl">✔</button>
+            <button onclick="hangUp()" class="bg-red-500 w-20 h-20 rounded-full flex items-center justify-center text-3xl shadow-2xl">✖</button>
+        </div>
+        <audio id="ring" loop src="https://www.soundjay.com/phone/telephone-ring-03a.mp3"></audio>
+        <audio id="remote-audio" autoplay playsinline></audio>
+    </div>
+
+    <div id="admin-panel" class="fixed inset-0 bg-white z-[9999] hidden flex flex-col">
+        <div class="bg-black text-white p-4 flex justify-between">
+            <h2 class="font-black italic text-yellow-400">FRIEND ADMIN</h2>
+            <button onclick="closeAdmin()">✖</button>
+        </div>
+        <div class="p-4 bg-gray-100 flex flex-col gap-2">
+            <p class="text-[10px] font-bold">UPLOAD QR CODE FOR CUSTOMERS:</p>
+            <input type="file" onchange="uploadQR(this)" class="text-xs">
+        </div>
+        <div class="flex bg-gray-200 text-[10px] font-bold">
+            <button onclick="showAdminTab('u')" class="flex-1 p-3 border-r bg-gray-300">USERS</button>
+            <button onclick="showAdminTab('s')" class="flex-1 p-3">SUPPORT/PROOF</button>
+        </div>
+        <div id="admin-users" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+        <div id="admin-support" class="flex-1 overflow-y-auto p-3 space-y-3 hidden"></div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let myName = "", target = "", pc, localStream;
+        const rtcConf = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+
+        function login() {
+            myName = document.getElementById('user-name').value.trim();
+            if(!myName) return;
+            db.ref('users/' + myName).update({ name: myName, isOnline: true, plan: 'free', freeSecs: 0 });
+            db.ref('users/' + myName + '/isOnline').onDisconnect().set(false);
+            
+            document.getElementById('login-box').style.display = 'none';
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('sos-btn').classList.remove('hidden');
+            loadUsers();
+            listenCalls();
+        }
+
+        function loadUsers() {
+            db.ref('users').on('value', snap => {
+                const list = document.getElementById('user-list'); list.innerHTML = "";
+                snap.forEach(u => {
+                    if(u.key === myName) return;
+                    const d = u.val();
+                    const div = document.createElement('div');
+                    div.className = "p-5 border-b flex items-center gap-4 bg-white active:bg-gray-50";
+                    div.innerHTML = `<div class="w-12 h-12 bg-[#075e54] text-white rounded-full flex items-center justify-center font-bold">${d.name[0]}</div>
+                        <div class="flex-1"><p class="font-bold">${d.name}</p><p class="text-[9px] ${d.isOnline ? 'text-green-500' : 'text-gray-400'} uppercase font-black">${d.isOnline ? 'Online' : 'Offline'}</p></div>`;
+                    div.onclick = () => openChat(d.name);
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        // --- Real-Time Chat & Media ---
+        function openChat(u) {
+            target = u; document.getElementById('chat-screen').classList.remove('hidden');
+            document.getElementById('chat-title').innerText = u;
+            const room = [myName, target].sort().join("_");
+            db.ref('chats/' + room).off();
+            db.ref('chats/' + room).on('value', snap => {
+                const box = document.getElementById('messages'); box.innerHTML = "";
+                snap.forEach(s => {
+                    const d = s.val(); const isMe = d.from === myName;
+                    if(!isMe && !d.read) db.ref(`chats/${room}/${s.key}`).update({ read: true });
+                    const m = document.createElement('div');
+                    m.className = isMe ? "self-end bg-[#dcf8c6] p-3 rounded-2xl text-sm max-w-[85%] shadow-sm" : "self-start bg-white p-3 rounded-2xl text-sm max-w-[85%] shadow-sm";
+                    let t = isMe ? `<span class="ml-1 text-[9px] ${d.read ? 'text-blue-500' : 'text-gray-400'} font-bold">✔✔</span>` : "";
+                    
+                    if(d.type === 'text') m.innerHTML = `<p>${d.msg} ${t}</p>`;
+                    else if(d.type === 'img') m.innerHTML = `<img src="${d.msg}" class="rounded-xl w-full"> ${t}`;
+                    else m.innerHTML = `<video src="${d.msg}" controls class="rounded-xl w-full"></video> ${t}`;
+                    box.appendChild(m);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        function sendChatMsg() {
+            const v = document.getElementById('msg-input').value.trim(); if(!v) return;
+            const room = [myName, target].sort().join("_");
+            db.ref('chats/' + room).push({ from: myName, msg: v, type: 'text', read: false });
+            document.getElementById('msg-input').value = "";
+        }
+
+        function sendMediaMsg() {
+            const f = document.getElementById('media-input').files[0];
+            const r = new FileReader();
+            r.onload = e => {
+                const room = [myName, target].sort().join("_");
+                const type = f.type.includes('image') ? 'img' : 'vid';
+                db.ref('chats/' + room).push({ from: myName, msg: e.target.result, type: type, read: false });
+            };
+            r.readAsDataURL(f);
+        }
+
+        // --- Crystal Clear Voice Call Engine ---
+        async function checkCall() {
+            const s = await db.ref('users/' + myName).get();
+            if(s.val().plan === 'active' || (s.val().freeSecs || 0) < 300) startVoice();
+            else alert("৫ মিনিট ট্রায়াল শেষ! পেমেন্ট করুন।");
+        }
+
+        async function startVoice() {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+            document.getElementById('call-box').classList.remove('hidden');
+            document.getElementById('call-u-name').innerText = target;
+            pc = new RTCPeerConnection(rtcConf);
+            localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+            pc.onicecandidate = e => e.candidate && db.ref(`calls/${target}/ice`).push(e.candidate.toJSON());
+            pc.ontrack = e => document.getElementById('remote-audio').srcObject = e.streams[0];
+            const o = await pc.createOffer(); await pc.setLocalDescription(o);
+            db.ref('calls/' + target).set({ from: myName, offer: o, status: 'ringing' });
+
+            db.ref(`calls/${myName}/answer`).on('value', async s => {
+                if(s.val()) {
+                    await pc.setRemoteDescription(new RTCSessionDescription(s.val()));
+                    document.getElementById('call-box').classList.add('call-minimized');
+                }
+            });
+            db.ref(`calls/${myName}/ice`).on('child_added', s => { if(s.val()) pc.addIceCandidate(new RTCIceCandidate(s.val())); });
+        }
+
+        function listenCalls() {
+            db.ref('calls/' + myName).on('value', async s => {
+                const c = s.val();
+                if(c && c.status === 'ringing') {
+                    document.getElementById('ring').play();
+                    document.getElementById('call-box').classList.remove('hidden');
+                    document.getElementById('call-u-name').innerText = c.from;
+                    document.getElementById('ans-btn').classList.remove('hidden');
+                    document.getElementById('ans-btn').onclick = async () => {
+                        document.getElementById('ring').pause();
+                        document.getElementById('ans-btn').classList.add('hidden');
+                        document.getElementById('call-box').classList.add('call-minimized');
+                        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        pc = new RTCPeerConnection(rtcConf);
+                        localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+                        pc.onicecandidate = e => e.candidate && db.ref(`calls/${c.from}/ice`).push(e.candidate.toJSON());
+                        pc.ontrack = e => document.getElementById('remote-audio').srcObject = e.streams[0];
+                        await pc.setRemoteDescription(new RTCSessionDescription(c.offer));
+                        const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+                        db.ref(`calls/${c.from}/answer`).set(a);
+                        db.ref(`calls/${myName}/ice`).on('child_added', s => { if(s.val()) pc.addIceCandidate(new RTCIceCandidate(s.val())); });
+                    };
+                } else if(!c) hangUp();
+            });
+        }
+
+        function hangUp() {
+            db.ref('calls/' + myName).remove();
+            db.ref('calls/' + target).remove();
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            document.getElementById('call-box').classList.add('hidden');
+            document.getElementById('call-box').classList.remove('call-minimized');
+            document.getElementById('ring').pause();
+        }
+
+        // --- Admin QR & Payment Support ---
+        function openSupport() {
+            document.getElementById('support-screen').classList.remove('hidden');
+            db.ref('admin/qr').on('value', s => {
+                if(s.val()) {
+                    document.getElementById('qr-img').src = s.val();
+                    document.getElementById('admin-qr-display').classList.remove('hidden');
+                }
+            });
+            listenSupport(myName);
+        }
+
+        function sendScreenshot() {
+            const f = document.getElementById('pay-proof').files[0];
+            const r = new FileReader();
+            r.onload = e => db.ref('support/' + myName).push({ from: myName, msg: e.target.result, type: 'img' });
+            r.readAsDataURL(f);
+            alert("স্ক্রিনশট পাঠানো হয়েছে! এডমিন চেক করে এক্টিভেট করে দিবে।");
+        }
+
+        function sendSupport() {
+            const v = document.getElementById('support-field').value; if(!v) return;
+            db.ref('support/' + myName).push({ from: myName, msg: v, type: 'text' });
+            document.getElementById('support-field').value = "";
+        }
+
+        function listenSupport(u) {
+            db.ref('support/' + u).on('value', snap => {
+                const box = document.getElementById('support-msgs'); box.innerHTML = "";
+                snap.forEach(s => {
+                    const d = s.val(); const m = document.createElement('div');
+                    m.className = d.from === 'ADMIN' ? "self-start bg-white p-2 rounded-xl text-xs border" : "self-end bg-red-100 p-2 rounded-xl text-xs shadow-sm";
+                    if(d.type === 'text') m.innerText = d.msg;
+                    else m.innerHTML = `<img src="${d.msg}" class="w-40 rounded-lg">`;
+                    box.appendChild(m);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        // --- Admin Functions ---
+        function adminLogin() { if(prompt("Pass:") === "787648255") { document.getElementById('admin-panel').classList.remove('hidden'); loadAdminUsers(); } }
+        function uploadQR(input) {
+            const r = new FileReader();
+            r.onload = e => db.ref('admin/qr').set(e.target.result);
+            r.readAsDataURL(input.files[0]);
+            alert("QR Code Updated!");
+        }
+
+        function showAdminTab(t) {
+            document.getElementById('admin-users').classList.toggle('hidden', t !== 'u');
+            document.getElementById('admin-support').classList.toggle('hidden', t !== 's');
+            if(t === 's') loadAdminSupport();
+        }
+
+        function loadAdminUsers() {
+            db.ref('users').on('value', snap => {
+                const list = document.getElementById('admin-users'); list.innerHTML = "";
+                snap.forEach(u => {
+                    const div = document.createElement('div');
+                    div.className = "p-4 bg-gray-50 border rounded-xl flex justify-between items-center";
+                    div.innerHTML = `<div><p class="font-bold text-xs">${u.key}</p><p class="text-[9px]">PLAN: ${u.val().plan}</p></div>
+                    <div class="flex gap-2">
+                        <button onclick="updatePlan('${u.key}', 'active')" class="bg-green-600 text-white p-2 rounded text-[8px] font-bold">ACTIVATE</button>
+                        <button onclick="updatePlan('${u.key}', 'free')" class="bg-red-600 text-white p-2 rounded text-[8px] font-bold">DEACTIVATE</button>
+                    </div>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        function loadAdminSupport() {
+            db.ref('support').on('value', snap => {
+                const list = document.getElementById('admin-support'); list.innerHTML = "";
+                snap.forEach(s => {
+                    const div = document.createElement('div');
+                    div.className = "p-3 bg-blue-50 border rounded-xl flex justify-between items-center";
+                    div.innerHTML = `<span class="text-xs font-bold">${s.key}</span> 
+                    <button onclick="adminReply('${s.key}')" class="text-blue-600 font-black text-[9px]">VIEW & REPLY</button>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        function adminReply(u) {
+            const m = prompt("Reply to " + u); if(m) db.ref('support/' + u).push({ from: 'ADMIN', msg: m, type: 'text' })
